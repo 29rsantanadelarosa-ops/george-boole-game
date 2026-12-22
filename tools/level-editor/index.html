@@ -1,0 +1,211 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GB Sim — Store Layout Editor</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">GB</span>
+      <div><strong>STORE LAYOUT EDITOR</strong><small>George Boole Simulator</small></div>
+    </div>
+    <div class="top-actions">
+      <button id="newLayoutBtn" class="secondary">New layout</button>
+      <button id="saveBtn" class="secondary">Save preset</button>
+      <button id="exportBtn" class="primary">Export layouts.json</button>
+      <label class="file-button secondary">Import JSON<input id="importInput" type="file" accept=".json,application/json"></label>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar left-sidebar">
+      <section class="panel-section">
+        <div class="section-heading"><h2>Layout</h2><span class="tag">PRESET</span></div>
+        <label>Saved layouts<select id="layoutSelect"></select></label>
+        <label>Layout name<input id="layoutName" type="text" value="New Store Layout"></label>
+        <div class="two-fields">
+          <label>Width<input id="mapWidth" type="number" min="320" max="6000" step="50" value="2000"></label>
+          <label>Height<input id="mapHeight" type="number" min="320" max="6000" step="50" value="1400"></label>
+        </div>
+        <p class="hint">Dimensions are world pixels. The game uses these values for walls, camera limits, and floor rendering.</p>
+      </section>
+
+      <section class="panel-section">
+        <div class="section-heading"><h2>Tools</h2></div>
+        <div class="tool-grid">
+          <button class="tool active" data-tool="select">↖ Select</button>
+          <button class="tool" data-tool="place">＋ Place prop</button>
+          <button class="tool" data-tool="zone">▧ Draw zone</button>
+          <button class="tool" data-tool="spawn">◎ Spawn point</button>
+        </div>
+        <p class="hint">Select and drag objects to move them. Drag a yellow edge handle to change sprite width or height independently. Pink handles resize the hitbox; drag inside it to move it.</p>
+      </section>
+
+      <section class="panel-section prop-library">
+        <div class="section-heading"><h2>Prop library</h2><button id="addPropToggle" class="tiny">＋ Create</button></div>
+        <div id="propList" class="prop-list"></div>
+      </section>
+
+      <section class="panel-section zone-library">
+        <div class="section-heading"><h2>Departments</h2><button id="addZoneBtn" class="tiny">＋ Add zone</button></div>
+        <div id="zoneList" class="zone-list"></div>
+      </section>
+    </aside>
+
+    <section class="map-area">
+      <div class="map-toolbar">
+        <div><strong id="activeToolLabel">SELECT TOOL</strong><span id="mapDimensionsLabel">2000 × 1400</span></div>
+        <div class="map-toolbar-actions">
+          <button id="zoomOutBtn" class="icon-button" title="Zoom out">−</button><span id="zoomLabel">100%</span>
+          <button id="zoomInBtn" class="icon-button" title="Zoom in">＋</button><button id="fitBtn" class="secondary small">Fit map</button>
+        </div>
+      </div>
+      <div class="canvas-wrap"><canvas id="mapCanvas" width="1200" height="760"></canvas></div>
+      <div class="statusbar"><span id="statusText">Ready</span><span>Scroll to pan · Ctrl + scroll to zoom · Two fingers to pan/zoom · Middle mouse to pan · Delete to remove selection</span></div>
+    </section>
+
+    <aside class="sidebar right-sidebar">
+      <section class="panel-section">
+        <div class="section-heading"><h2>Selection</h2><span id="selectionType" class="tag">NONE</span></div>
+        <div id="emptySelection" class="empty-selection">Select a prop or department zone on the map to edit it.</div>
+
+        <div id="propInspector" class="inspector hidden">
+          <label>Name / type<input id="editPropName" type="text"></label>
+          <label>Sprite key<select id="editPropSprite"></select></label>
+          <div class="sprite-preview"><img id="spritePreview" alt="Selected sprite preview"><span id="spritePreviewLabel">No sprite</span></div>
+          <div class="two-fields">
+            <label>X<input id="editPropX" type="number"></label>
+            <label>Y<input id="editPropY" type="number"></label>
+          </div>
+          <div class="resize-guide">
+            <div><span class="resize-dot sprite-dot"></span><span>Yellow: sprite edges (width and height separately)</span></div>
+            <div><span class="resize-dot hitbox-dot"></span><span>Pink: hitbox edges; drag inside to move</span></div>
+          </div>
+          <details class="advanced-size-fields" open>
+            <summary>Sprite and hitbox dimensions</summary>
+            <div class="two-fields">
+              <label>Draw width<input id="editPropW" type="number" min="1"></label>
+              <label>Draw height<input id="editPropH" type="number" min="1"></label>
+            </div>
+            <div class="two-fields">
+              <label>Hitbox width<input id="editPropSW" type="number" min="0"></label>
+              <label>Hitbox height<input id="editPropSH" type="number" min="0"></label>
+            </div>
+          </details>
+
+          <label>Food department
+            <select id="editPropDept">
+              <option value="">None</option>
+              <option value="aisle">Aisle</option>
+              <option value="fridge">Fridge</option>
+              <option value="freezer">Freezer</option>
+              <option value="bakery">Bakery</option>
+              <option value="snacks">Snacks</option>
+              <option value="cleaning">Cleaning</option>
+            </select>
+          </label>
+
+          <button id="deleteSelectionBtn" class="danger full">Delete selected prop</button>
+        </div>
+
+        <div id="zoneInspector" class="inspector hidden">
+          <label>Department name<input id="editZoneName" type="text"></label>
+          <label>Element
+            <select id="editZoneElement">
+              <option value="normal">Normal</option>
+              <option value="frozen">Frozen</option>
+              <option value="flaming">Flaming</option>
+              <option value="chemical">Chemical</option>
+              <option value="candy">Candy</option>
+            </select>
+          </label>
+          <label>Floor color<input id="editZoneColor" type="color" value="#bfe3f4"></label>
+          <div class="two-fields">
+            <label>X<input id="editZoneX" type="number"></label>
+            <label>Y<input id="editZoneY" type="number"></label>
+          </div>
+          <div class="two-fields">
+            <label>Width<input id="editZoneW" type="number" min="1"></label>
+            <label>Height<input id="editZoneH" type="number" min="1"></label>
+          </div>
+          <button id="deleteZoneBtn" class="danger full">Delete selected zone</button>
+        </div>
+
+        <div id="spawnInspector" class="inspector hidden">
+          <p>Player start point</p>
+          <div class="two-fields">
+            <label>X<input id="editSpawnX" type="number"></label>
+            <label>Y<input id="editSpawnY" type="number"></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <div class="section-heading"><h2>Preset storage</h2></div>
+        <p class="hint">Save layouts in this browser while editing. Export creates the layouts.json file that the game can load when integrated.</p>
+        <div class="storage-row"><span id="savedCount">0 layouts saved</span><button id="deletePresetBtn" class="tiny danger-text">Delete preset</button></div>
+      </section>
+    </aside>
+  </main>
+
+  <div id="propCreatorModal" class="modal-backdrop hidden">
+    <section class="creator-modal" role="dialog" aria-modal="true" aria-labelledby="creatorTitle">
+      <div class="creator-heading">
+        <div>
+          <h2 id="creatorTitle">Create a new prop</h2>
+          <p>Choose a sprite from spriteList.js, then size the image and collision hitbox independently.</p>
+        </div>
+        <button id="creatorCancelBtn" class="tiny">✕</button>
+      </div>
+
+      <div class="creator-grid">
+        <div class="creator-preview-panel">
+          <div class="creator-canvas-wrap"><canvas id="creatorCanvas" width="640" height="420"></canvas></div>
+          <p id="creatorSizeLabel" class="hint">Sprite and hitbox dimensions</p>
+          <p class="hint">Drag inside the pink hitbox to move it. Drag its pink edge handles to resize it.</p>
+        </div>
+
+        <div class="creator-fields">
+          <label>Prop ID<input id="creatorType" type="text" placeholder="display_case"></label>
+          <label>Sprite from spriteList.js<select id="creatorSprite"></select></label>
+          <p id="creatorSpriteLabel" class="hint">Choose a sprite</p>
+
+          <div class="two-fields">
+            <label>Image width<input id="creatorWidth" type="number" min="1" value="140"></label>
+            <label>Image height<input id="creatorHeight" type="number" min="1" value="100"></label>
+          </div>
+
+          <div class="two-fields">
+            <label>Hitbox width<input id="creatorHitW" type="number" min="1" value="110"></label>
+            <label>Hitbox height<input id="creatorHitH" type="number" min="1" value="40"></label>
+          </div>
+
+          <label>Food department
+            <select id="creatorDept">
+              <option value="">None</option>
+              <option value="aisle">Aisle</option>
+              <option value="fridge">Fridge</option>
+              <option value="freezer">Freezer</option>
+              <option value="bakery">Bakery</option>
+              <option value="snacks">Snacks</option>
+              <option value="cleaning">Cleaning</option>
+            </select>
+          </label>
+
+          <div class="creator-actions">
+            <button id="creatorSaveBtn" class="primary">Save prop to library</button>
+            <button id="creatorCancelBtn2" class="secondary">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <datalist id="spriteKeys"></datalist>
+  <script type="module" src="./editor.js"></script>
+</body>
+</html>
